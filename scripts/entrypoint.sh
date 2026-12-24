@@ -30,7 +30,7 @@ trap cleanup TERM INT EXIT
 
 wait_for() {
   local name="$1" url="$2" key="${3:-}" pid="${4:-}"
-  for _ in $(seq 1 120); do
+  for _ in $(seq 1 600); do
     if [ -n "$key" ]; then
       if curl -fsS -m 1 -H "X-Internal-Key: $key" "$url" >/dev/null 2>&1; then
         echo "[xcrow] $name ready"; return 0
@@ -48,7 +48,7 @@ wait_for() {
       fi
       exit 1
     fi
-    sleep 0.25
+    sleep 0.5
   done
   echo "[xcrow] $name failed to start" >&2
   if [ -n "$pid" ]; then
@@ -83,11 +83,11 @@ cd /app/backend/admin-rails
   bundle check || true
 } > /tmp/xcrow-rails.log 2>&1
 if [ -z "${TURSO_DATABASE_URL:-}" ] || [ -z "${TURSO_AUTH_TOKEN:-}" ]; then
-  bundle exec rails db:prepare >> /tmp/xcrow-rails.log 2>&1
+  ruby bin/rails db:prepare >> /tmp/xcrow-rails.log 2>&1
 fi
 echo "[xcrow] launching rails server" >> /tmp/xcrow-rails.log
 env -u WEB_CONCURRENCY RUBYOPT="${RUBYOPT:+$RUBYOPT }-r/app/scripts/ruby_sync.rb" \
-  bundle exec rails server -p 8083 -b 127.0.0.1 >> /tmp/xcrow-rails.log 2>&1 &
+  ruby bin/rails server -p 8083 -b 127.0.0.1 >> /tmp/xcrow-rails.log 2>&1 &
 RAILS_PID=$!
 PIDS+=("$RAILS_PID")
 tail -n +1 -f /tmp/xcrow-rails.log &
