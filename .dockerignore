@@ -1,0 +1,13 @@
+.git
+node_modules
+frontend/dist
+vendor/bundle
+deploy/.turso-token
+backend/admin-rails/config/master.key
+.env
+.env.*
+*.exe
+*.log
+**/data/*
+**/storage/*.sqlite3*
+**/tmp/*

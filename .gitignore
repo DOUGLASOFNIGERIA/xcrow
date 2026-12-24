@@ -1,0 +1,29 @@
+# Dependencies
+node_modules/
+vendor/bundle/
+frontend/dist/
+
+# Runtime state and secrets
+backend/core-go/data/
+backend/ledger-php/data/
+backend/admin-rails/storage/*.sqlite3*
+backend/admin-rails/tmp/
+backend/admin-rails/log/
+deploy/.turso-token
+backend/admin-rails/config/master.key
+*.lock
+!Gemfile.lock
+.env
+.env.*
+
+# Compiled binaries and logs
+*.exe
+backend/risk-engine-cpp/*.log
+backend/risk-engine-cpp/xcrow-risk
+backend/core-go/xcrow-core
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: xcrow
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: XCROW_INTERNAL_KEY
+        sync: false
+      - key: XCROW_JWT_SECRET
+        sync: false
+      - key: XCROW_ADMIN_EMAIL
+        value: admin@xcrow.dev
+      - key: TURSO_DATABASE_URL
+        sync: false
+      - key: TURSO_AUTH_TOKEN
+        sync: false
+      - key: XCROW_ALLOWED_ORIGIN
+        sync: false
