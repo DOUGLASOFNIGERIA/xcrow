@@ -79,7 +79,7 @@ class TursoAuditLog
       now,
       now
     ]
-    args = [values.first, values[1]] + values[2..].map { |v| v.nil? ? { type: "null" } : text(v) }
+    args = values.map { |v| v.nil? ? { type: "null" } : text(v) }
     sql = "INSERT INTO audit_logs (admin_email, action, escrow_id, escrow_reference, resolution, note, metadata, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
     pipeline([[sql, args]])
     new(
