@@ -8,7 +8,7 @@ export XCROW_CORE_PORT="${PORT:-${XCROW_CORE_PORT:-8081}}"
 export XCROW_BIND="${XCROW_BIND:-0.0.0.0}"
 export XCROW_STATIC_DIR="${XCROW_STATIC_DIR:-/app/frontend/dist}"
 export XCROW_SHARED_DIR="${XCROW_SHARED_DIR:-/app/shared}"
-export XCROW_CORE_URL="${XCROW_CORE_URL:-http://127.0.0.1:${XCROW_CORE_PORT}}"
+export XCROW_CORE_URL="http://127.0.0.1:${XCROW_CORE_PORT}"
 export XCROW_LEDGER_URL="${XCROW_LEDGER_URL:-http://127.0.0.1:8082}"
 export XCROW_ADMIN_URL="${XCROW_ADMIN_URL:-http://127.0.0.1:8083}"
 export XCROW_RISK_URL="${XCROW_RISK_URL:-http://127.0.0.1:8084}"
@@ -80,6 +80,7 @@ cd /app/backend/admin-rails
   echo "[xcrow] $(bundle -v)"
   echo "[xcrow] TURSO_DATABASE_URL=${TURSO_DATABASE_URL:+set}"
   echo "[xcrow] TURSO_AUTH_TOKEN=${TURSO_AUTH_TOKEN:+set}"
+  echo "[xcrow] XCROW_CORE_PORT=$XCROW_CORE_PORT XCROW_CORE_URL=$XCROW_CORE_URL"
   bundle check || true
 } > /tmp/xcrow-rails.log 2>&1
 if [ -z "${TURSO_DATABASE_URL:-}" ] || [ -z "${TURSO_AUTH_TOKEN:-}" ]; then

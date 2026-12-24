@@ -47,7 +47,6 @@ ENV RAILS_ENV=production \
     RAILS_LOG_TO_STDOUT=true \
     XCROW_CORE_PORT=8081 \
     XCROW_BIND=0.0.0.0 \
-    XCROW_CORE_URL=http://127.0.0.1:8081 \
     XCROW_LEDGER_URL=http://127.0.0.1:8082 \
     XCROW_ADMIN_URL=http://127.0.0.1:8083 \
     XCROW_RISK_URL=http://127.0.0.1:8084 \
