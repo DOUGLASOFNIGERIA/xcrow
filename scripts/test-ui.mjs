@@ -13,7 +13,11 @@ const profile = mkdtempSync(join(tmpdir(), 'xcrow-edge-'));
 let failures = 0;
 function check(name, cond, detail) {
   if (cond) console.log(`  PASS  ${name}`);
-  else { failures++; console.log(`  FAIL  ${name}${detail ? ' ' + JSON.stringify(detail).slice(0, 400) : ''}`); }
+  else {
+    failures++;
+    const text = detail ? JSON.stringify(detail).replace(/\r?\n/g, ' / ').slice(0, 1200) : '';
+    console.log(`  FAIL  ${name}${text ? ' ' + text : ''}`);
+  }
 }
 
 const edge = spawn(EDGE, [
@@ -36,6 +40,47 @@ async function waitForDevTools() {
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// Poll the live page instead of assuming local localhost latency.
+async function waitForText(cdp, pattern, timeout = 15000) {
+  const deadline = Date.now() + timeout;
+  let text = '';
+  while (Date.now() < deadline) {
+    text = await cdp.text();
+    if (pattern.test(text)) return text;
+    await wait(200);
+  }
+  return text;
+}
+
+async function waitForPath(cdp, path, timeout = 15000) {
+  const deadline = Date.now() + timeout;
+  let current = '';
+  while (Date.now() < deadline) {
+    current = await cdp.path();
+    if (current === path) return current;
+    await wait(200);
+  }
+  return current;
+}
+
+async function clickWhenReady(cdp, label, tag = 'button', timeout = 15000) {
+  const deadline = Date.now() + timeout;
+  while (Date.now() < deadline) {
+    if (await cdp.evaluate(clickText(label, tag))) return true;
+    await wait(200);
+  }
+  return false;
+}
+
+async function setInputWhenReady(cdp, selector, value, timeout = 15000) {
+  const deadline = Date.now() + timeout;
+  while (Date.now() < deadline) {
+    if (await cdp.evaluate(setInput(selector, value))) return true;
+    await wait(200);
+  }
+  return false;
+}
+
 class CDP {
   constructor(ws) {
     this.ws = ws;
@@ -51,7 +96,8 @@ class CDP {
         if (msg.error) reject(new Error(msg.error.message));
         else resolve(msg.result);
       } else if (msg.method === 'Runtime.exceptionThrown') {
-        this.exceptions.push(msg.params.exceptionDetails?.text || 'exception');
+        const d = msg.params.exceptionDetails || {};
+        this.exceptions.push([d.text, d.exception?.description, d.url, d.lineNumber].filter(Boolean).join(' | '));
       } else if (msg.method === 'Runtime.consoleAPICalled' && msg.params.type === 'error') {
         this.consoleErrors.push(msg.params.args.map((a) => a.value || a.description || '').join(' '));
       } else if (msg.method === 'Log.entryAdded' && msg.params.entry.level === 'error') {
@@ -114,8 +160,8 @@ try {
 
   console.log('browser UI smoke test');
   await cdp.goto('/', 2000);
-  const landing = await cdp.text();
-  check('landing renders', landing.includes('XCROW') && landing.toLowerCase().includes('escrow'));
+  const landing = await waitForText(cdp, /xcrow/i);
+  check('landing renders', landing.includes('XCROW') && landing.toLowerCase().includes('escrow'), landing.slice(0, 200));
   check('no errors on landing', cdp.exceptions.length === 0 && cdp.consoleErrors.length === 0, [...cdp.exceptions, ...cdp.consoleErrors]);
 
   await cdp.goto('/register');
@@ -137,25 +183,24 @@ try {
   check('register fields accept input', nameOk && emailOk && pwOk);
   await wait(200);
 
-  const submitOk = await cdp.evaluate(clickText('Create account'));
+  const submitOk = await clickWhenReady(cdp, 'Create account');
   check('create account button clicked', submitOk);
-  await wait(1100);
-  const verifyText = await cdp.text();
+  const verifyText = await waitForText(cdp, /verify your email/i);
   check('animated transition to verification step', /verify your email/i.test(verifyText), verifyText.slice(0, 200));
-  check('demo code autofill offered', /autofill/i.test(verifyText));
+  const autofillText = await waitForText(cdp, /autofill/i);
+  check('demo code autofill offered', /autofill/i.test(autofillText));
 
-  await cdp.evaluate(clickText('Autofill'));
+  await clickWhenReady(cdp, 'Autofill');
   await wait(150);
-  const verifyBtn = await cdp.evaluate(clickText('Verify & continue'));
+  const verifyBtn = await clickWhenReady(cdp, 'Verify & continue');
   check('verify button clicked', verifyBtn);
-  await wait(1200);
-  const successText = await cdp.text();
+  const successText = await waitForText(cdp, /welcome to xcrow/i);
   check('animated success state reached', /welcome to xcrow/i.test(successText), successText.slice(0, 200));
 
   await cdp.evaluate(clickText('Enter the dashboard'));
-  await wait(1400);
-  check('authenticated dashboard reached', (await cdp.path()) === '/app', await cdp.path());
-  const dashText = await cdp.text();
+  const dashPath = await waitForPath(cdp, '/app');
+  check('authenticated dashboard reached', dashPath === '/app', dashPath);
+  const dashText = await waitForText(cdp, /overview|escrows|wallet/i);
   check('dashboard content rendered', /overview|escrows|wallet/i.test(dashText), dashText.slice(0, 200));
 
   for (const [path, needle] of [
@@ -167,49 +212,51 @@ try {
 
   // Deposit through the animated modal.
   await cdp.goto('/app/wallet', 1000);
-  check('deposit button present', await cdp.evaluate(clickText('Deposit', 'button')));
-  await wait(500);
-  check('deposit modal opened', /add funds|funding source/i.test(await cdp.text()));
-  await cdp.evaluate(clickText('1000', 'button'));
+  await waitForText(cdp, /deposit/i);
+  check('deposit button present', await clickWhenReady(cdp, 'Deposit', 'button'));
+  const modalText = await waitForText(cdp, /add funds|funding source/i);
+  check('deposit modal opened', /add funds|funding source/i.test(modalText));
+  await clickWhenReady(cdp, '1000', 'button');
   await wait(150);
-  check('deposit amount submitted', await cdp.evaluate(clickText('Deposit USD')));
-  await wait(1600);
-  check('deposit success animation shown', /wallet topped up/i.test(await cdp.text()), (await cdp.text()).slice(-260));
-  await cdp.evaluate(clickText('Done'));
-  await wait(500);
-  check('wallet shows deposit transaction', /1,000|1000/i.test(await cdp.text()));
+  check('deposit amount submitted', await clickWhenReady(cdp, 'Deposit USD'));
+  const depositText = await waitForText(cdp, /wallet topped up/i);
+  check('deposit success animation shown', /wallet topped up/i.test(depositText), depositText.slice(-260));
+  await clickWhenReady(cdp, 'Done');
+  await wait(300);
+  const walletText = await waitForText(cdp, /1,000|1000/i);
+  check('wallet shows deposit transaction', /1,000|1000/i.test(walletText));
 
   // Four-step animated escrow wizard + funding + escrow detail chat.
   await cdp.goto('/app/escrows/new', 900);
-  await cdp.evaluate(setInput('input[placeholder^="e.g. Logo design"]', 'UI animated deliverable'));
-  await cdp.evaluate(setInput('textarea', 'Design and hand over the final assets.'));
+  await setInputWhenReady(cdp, 'input[placeholder^="e.g. Logo design"]', 'UI animated deliverable');
+  await setInputWhenReady(cdp, 'textarea', 'Design and hand over the final assets.');
   await wait(150);
-  check('wizard step 1 continues', await cdp.evaluate(clickText('Continue')));
+  check('wizard step 1 continues', await clickWhenReady(cdp, 'Continue'));
   await wait(600);
-  await cdp.evaluate(setInput('input[type="email"]', `ui_seller_${Date.now().toString(36)}@xcrow.test`));
+  await setInputWhenReady(cdp, 'input[type="email"]', `ui_seller_${Date.now().toString(36)}@xcrow.test`);
   await wait(150);
-  check('wizard step 2 continues', await cdp.evaluate(clickText('Continue')));
+  check('wizard step 2 continues', await clickWhenReady(cdp, 'Continue'));
   await wait(600);
-  await cdp.evaluate(setInput('input[aria-label="Escrow amount"]', '250'));
+  await setInputWhenReady(cdp, 'input[aria-label="Escrow amount"]', '250');
   await wait(150);
-  check('wizard step 3 continues', await cdp.evaluate(clickText('Continue')));
-  await wait(600);
-  check('review step renders', /review & create/i.test(await cdp.text()));
-  check('escrow created via UI', await cdp.evaluate(clickText('Create escrow')));
-  await wait(1000);
-  check('escrow creation success shown', /escrow created/i.test(await cdp.text()));
-  check('funding via UI triggered', await cdp.evaluate(clickText('Fund ')));
-  await wait(1200);
-  check('escrow funded success shown', /funds secured/i.test(await cdp.text()), (await cdp.text()).slice(0, 260));
-  check('open escrow detail', await cdp.evaluate(clickText('Open escrow')));
-  await wait(1000);
-  check('escrow detail renders', /timeline|activity|messages|chat/i.test(await cdp.text()), (await cdp.text()).slice(0, 300));
+  check('wizard step 3 continues', await clickWhenReady(cdp, 'Continue'));
+  const reviewText = await waitForText(cdp, /review & create/i);
+  check('review step renders', /review & create/i.test(reviewText));
+  check('escrow created via UI', await clickWhenReady(cdp, 'Create escrow'));
+  const createdText = await waitForText(cdp, /escrow created/i);
+  check('escrow creation success shown', /escrow created/i.test(createdText));
+  check('funding via UI triggered', await clickWhenReady(cdp, 'Fund '));
+  const fundedText = await waitForText(cdp, /funds secured/i);
+  check('escrow funded success shown', /funds secured/i.test(fundedText), fundedText.slice(0, 260));
+  check('open escrow detail', await clickWhenReady(cdp, 'Open escrow'));
+  const detailText = await waitForText(cdp, /timeline|activity|messages|chat/i);
+  check('escrow detail renders', /timeline|activity|messages|chat/i.test(detailText), detailText.slice(0, 300));
   const chatInput = await cdp.evaluate(setInput('input[placeholder*="message" i], textarea[placeholder*="message" i]', 'Hello from the browser test'));
   check('chat input available', chatInput);
   if (chatInput) {
     await cdp.evaluate(clickText('Send'));
-    await wait(800);
-    check('chat message sent in UI', /Hello from the browser test/i.test(await cdp.text()));
+    const chatText = await waitForText(cdp, /Hello from the browser test/i);
+    check('chat message sent in UI', /Hello from the browser test/i.test(chatText));
   }
 
   // Admin console in the same browser after signing in as the configured admin.
@@ -218,11 +265,11 @@ try {
   await cdp.evaluate(setInput('input[type="email"]', 'admin@xcrow.dev'));
   await cdp.evaluate(setInput('input[type="password"]', 'Passw0rd!Strong'));
   await wait(150);
-  check('admin sign-in clicked', await cdp.evaluate(clickText('Continue')));
-  await wait(1300);
-  check('admin reached dashboard', (await cdp.path()) === '/app', await cdp.path());
+  check('admin sign-in clicked', await clickWhenReady(cdp, 'Continue'));
+  const adminPath = await waitForPath(cdp, '/app');
+  check('admin reached dashboard', adminPath === '/app', adminPath);
   await cdp.goto('/app/admin', 1400);
-  const adminText = await cdp.text();
+  const adminText = await waitForText(cdp, /admin console|dispute queue|audit log|users|escrows|holds held/i);
   check('admin console renders', /admin console|dispute queue|audit log/i.test(adminText), adminText.slice(0, 240));
   check('admin metrics loaded', /users|escrows|holds held/i.test(adminText));
 
