@@ -1,4 +1,4 @@
-const BASE = 'http://127.0.0.1:8081';
+const BASE = process.env.XCROW_BASE_URL || 'http://127.0.0.1:8081';
 let failures = 0;
 
 async function call(method, path, body, token) {

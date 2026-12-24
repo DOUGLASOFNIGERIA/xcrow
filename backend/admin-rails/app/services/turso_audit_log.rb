@@ -28,15 +28,15 @@ class TursoAuditLog
     req.body = JSON.generate({ requests: requests })
     res = nil
     last_error = nil
-    5.times do |attempt|
+    8.times do |attempt|
       begin
-        res = Net::HTTP.start(uri.host, uri.port, use_ssl: uri.scheme == "https", open_timeout: 10, read_timeout: 20) do |http|
+        res = Net::HTTP.start(uri.host, uri.port, use_ssl: uri.scheme == "https", open_timeout: 15, read_timeout: 30) do |http|
           http.request(req)
         end
         break
-      rescue SocketError, Errno::EAI_AGAIN, Net::OpenTimeout => e
+      rescue SocketError, Errno::EAI_AGAIN, Net::OpenTimeout, StandardError => e
         last_error = e
-        sleep(0.15 * (attempt + 1))
+        sleep(0.5 * (attempt + 1))
       end
     end
     raise last_error if res.nil?

@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const EDGE = 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe';
-const BASE = 'http://127.0.0.1:5173';
+const BASE = process.env.XCROW_BASE_URL || 'http://127.0.0.1:5173';
 const PORT = 9333;
 const profile = mkdtempSync(join(tmpdir(), 'xcrow-edge-'));
 

@@ -30,7 +30,7 @@ trap cleanup TERM INT EXIT
 
 wait_for() {
   local name="$1" url="$2" key="${3:-}"
-  for _ in $(seq 1 80); do
+  for _ in $(seq 1 120); do
     if [ -n "$key" ]; then
       if curl -fsS -m 1 -H "X-Internal-Key: $key" "$url" >/dev/null 2>&1; then
         echo "[xcrow] $name ready"; return 0
@@ -43,6 +43,10 @@ wait_for() {
     sleep 0.25
   done
   echo "[xcrow] $name failed to start" >&2
+  if [ -f /tmp/xcrow-rails.log ]; then
+    echo "[xcrow] --- Rails startup output ---" >&2
+    tail -n 120 /tmp/xcrow-rails.log >&2
+  fi
   exit 1
 }
 
@@ -59,10 +63,20 @@ wait_for "C++ risk" "http://127.0.0.1:8084/health"
 
 echo "[xcrow] starting Rails admin (8083)"
 cd /app/backend/admin-rails
+{
+  echo "[xcrow] $(ruby -v)"
+  echo "[xcrow] $(bundle -v)"
+  echo "[xcrow] TURSO_DATABASE_URL=${TURSO_DATABASE_URL:+set}"
+  echo "[xcrow] TURSO_AUTH_TOKEN=${TURSO_AUTH_TOKEN:+set}"
+  bundle check || true
+} > /tmp/xcrow-rails.log 2>&1
 if [ -z "${TURSO_DATABASE_URL:-}" ] || [ -z "${TURSO_AUTH_TOKEN:-}" ]; then
-  bundle exec rails db:prepare
+  bundle exec rails db:prepare >> /tmp/xcrow-rails.log 2>&1
 fi
-bundle exec rails server -p 8083 -b 127.0.0.1 &
+RUBYOPT="${RUBYOPT:+$RUBYOPT }-r/app/scripts/ruby_sync.rb" \
+  bundle exec rails server -p 8083 -b 127.0.0.1 >> /tmp/xcrow-rails.log 2>&1 &
+PIDS+=("$!")
+tail -n +1 -f /tmp/xcrow-rails.log &
 PIDS+=("$!")
 
 wait_for "Rails admin" "http://127.0.0.1:8083/up"
