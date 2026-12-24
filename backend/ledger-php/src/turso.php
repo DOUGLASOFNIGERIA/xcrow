@@ -59,71 +59,87 @@ final class TursoStore
     private function pipeline(array $requests): array
     {
         $body = json_encode(['requests' => $requests], JSON_UNESCAPED_SLASHES);
-        $raw = null;
+        $out = null;
+        $lastError = 'unknown transport error';
 
-        if (function_exists('curl_init')) {
-            $ch = curl_init($this->endpoint);
-            curl_setopt_array($ch, [
-                CURLOPT_POST => true,
-                CURLOPT_POSTFIELDS => $body,
-                CURLOPT_RETURNTRANSFER => true,
-                CURLOPT_TIMEOUT => 15,
-                CURLOPT_HTTPHEADER => [
-                    'Authorization: Bearer ' . $this->token,
-                    'Content-Type: application/json',
-                ],
-            ]);
-            $raw = curl_exec($ch);
-            $err = curl_error($ch);
-            $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
-            curl_close($ch);
-            if ($raw === false || $code >= 400) {
-                throw new RuntimeException('Turso request failed: ' . ($err ?: (string) $raw));
-            }
-        } elseif (in_array('https', stream_get_wrappers(), true)) {
-            $ctx = stream_context_create(['http' => [
-                'method' => 'POST',
-                'header' => "Authorization: Bearer {$this->token}\r\nContent-Type: application/json\r\n",
-                'content' => $body,
-                'timeout' => 15,
-                'ignore_errors' => true,
-            ]]);
-            $raw = @file_get_contents($this->endpoint, false, $ctx);
-            if ($raw === false) {
-                throw new RuntimeException('Turso request failed');
-            }
-        } else {
-            // Fallback for PHP builds without openssl / curl extension (e.g. local Windows demo).
-            $cmd = ['curl', '-sS', '-m', '15', '-X', 'POST',
-                '-H', 'Authorization: Bearer ' . $this->token,
-                '-H', 'Content-Type: application/json',
-                '--data-binary', '@-', $this->endpoint];
-            $proc = proc_open($cmd, [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
-            if (!is_resource($proc)) {
-                throw new RuntimeException('cannot start curl for Turso');
-            }
-            fwrite($pipes[0], $body);
-            fclose($pipes[0]);
-            $raw = stream_get_contents($pipes[1]);
-            $err = stream_get_contents($pipes[2]);
-            fclose($pipes[1]);
-            fclose($pipes[2]);
-            $code = proc_close($proc);
-            if ($code !== 0 || $raw === false) {
-                throw new RuntimeException('Turso curl failed: ' . trim((string) $err));
+        // Retry transient DNS / connection failures (common on flaky local resolvers).
+        for ($try = 0; $try < 5; $try++) {
+            $raw = null;
+            try {
+                if (function_exists('curl_init')) {
+                    $ch = curl_init($this->endpoint);
+                    curl_setopt_array($ch, [
+                        CURLOPT_POST => true,
+                        CURLOPT_POSTFIELDS => $body,
+                        CURLOPT_RETURNTRANSFER => true,
+                        CURLOPT_TIMEOUT => 15,
+                        CURLOPT_HTTPHEADER => [
+                            'Authorization: Bearer ' . $this->token,
+                            'Content-Type: application/json',
+                        ],
+                    ]);
+                    $raw = curl_exec($ch);
+                    $err = curl_error($ch);
+                    $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+                    curl_close($ch);
+                    if ($raw === false || $code >= 400) {
+                        throw new RuntimeException('Turso request failed: ' . ($err ?: (string) $raw));
+                    }
+                } elseif (in_array('https', stream_get_wrappers(), true)) {
+                    $ctx = stream_context_create(['http' => [
+                        'method' => 'POST',
+                        'header' => "Authorization: Bearer {$this->token}\r\nContent-Type: application/json\r\n",
+                        'content' => $body,
+                        'timeout' => 15,
+                        'ignore_errors' => true,
+                    ]]);
+                    $raw = @file_get_contents($this->endpoint, false, $ctx);
+                    if ($raw === false) {
+                        throw new RuntimeException('Turso request failed');
+                    }
+                } else {
+                    // Fallback for PHP builds without openssl / curl extension (e.g. local Windows demo).
+                    $cmd = ['curl', '-sS', '-m', '15', '-X', 'POST',
+                        '-H', 'Authorization: Bearer ' . $this->token,
+                        '-H', 'Content-Type: application/json',
+                        '--data-binary', '@-', $this->endpoint];
+                    $proc = proc_open($cmd, [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+                    if (!is_resource($proc)) {
+                        throw new RuntimeException('cannot start curl for Turso');
+                    }
+                    fwrite($pipes[0], $body);
+                    fclose($pipes[0]);
+                    $raw = stream_get_contents($pipes[1]);
+                    $err = stream_get_contents($pipes[2]);
+                    fclose($pipes[1]);
+                    fclose($pipes[2]);
+                    $code = proc_close($proc);
+                    if ($code !== 0 || $raw === false) {
+                        throw new RuntimeException('Turso curl failed: ' . trim((string) $err));
+                    }
+                }
+
+                $decoded = json_decode($raw, true);
+                if (!is_array($decoded) || !isset($decoded['results'])) {
+                    throw new RuntimeException('Invalid Turso response: ' . substr((string) $raw, 0, 240));
+                }
+                $out = $decoded['results'];
+                break;
+            } catch (RuntimeException $e) {
+                $lastError = $e->getMessage();
+                usleep(150000 * ($try + 1));
             }
         }
 
-        $out = json_decode($raw, true);
-        if (!is_array($out) || !isset($out['results'])) {
-            throw new RuntimeException('Invalid Turso response: ' . substr((string) $raw, 0, 240));
+        if ($out === null) {
+            throw new RuntimeException($lastError);
         }
-        foreach ($out['results'] as $r) {
+        foreach ($out as $r) {
             if (($r['type'] ?? '') === 'error') {
                 throw new RuntimeException('Turso SQL error: ' . ($r['error']['message'] ?? 'unknown'));
             }
         }
-        return $out['results'];
+        return $out;
     }
 
     private function ensureTable(): void
