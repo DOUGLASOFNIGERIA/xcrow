@@ -94,8 +94,18 @@ class TursoAuditLog
   end
 
   class Relation
-    def initialize(field)
-      @field = field.to_s
+    ALLOWED_COLUMNS = %w[created_at id admin_email action escrow_id resolution].freeze
+
+    def initialize(order_arg)
+      if order_arg.is_a?(Hash)
+        field, direction = order_arg.first
+        @field = field.to_s
+        @direction = direction.to_s.casecmp("asc").zero? ? "ASC" : "DESC"
+      else
+        @field = order_arg.to_s
+        @direction = "DESC"
+      end
+      @field = "created_at" unless ALLOWED_COLUMNS.include?(@field)
       @limit_value = nil
     end
 
@@ -106,7 +116,7 @@ class TursoAuditLog
 
     def to_a
       TursoAuditLog.ensure_table
-      sql = "SELECT * FROM audit_logs ORDER BY #{@field} DESC"
+      sql = "SELECT * FROM audit_logs ORDER BY #{@field} #{@direction}"
       sql += " LIMIT #{@limit_value}" if @limit_value
       res = TursoAuditLog.pipeline([[sql, []]])
       cols = res.dig(0, "response", "result", "cols") || []
