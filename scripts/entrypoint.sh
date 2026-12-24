@@ -29,7 +29,7 @@ cleanup() {
 trap cleanup TERM INT EXIT
 
 wait_for() {
-  local name="$1" url="$2" key="${3:-}"
+  local name="$1" url="$2" key="${3:-}" pid="${4:-}"
   for _ in $(seq 1 120); do
     if [ -n "$key" ]; then
       if curl -fsS -m 1 -H "X-Internal-Key: $key" "$url" >/dev/null 2>&1; then
@@ -40,9 +40,21 @@ wait_for() {
         echo "[xcrow] $name ready"; return 0
       fi
     fi
+    if [ -n "$pid" ] && ! kill -0 "$pid" 2>/dev/null; then
+      echo "[xcrow] $name process ($pid) exited early" >&2
+      if [ -f /tmp/xcrow-rails.log ]; then
+        echo "[xcrow] --- Rails startup output ---" >&2
+        tail -n 120 /tmp/xcrow-rails.log >&2
+      fi
+      exit 1
+    fi
     sleep 0.25
   done
   echo "[xcrow] $name failed to start" >&2
+  if [ -n "$pid" ]; then
+    echo "[xcrow] $name process ($pid) still alive at timeout" >&2
+    ps -o pid,ppid,stat,etime,cmd -p "$pid" >&2 || true
+  fi
   if [ -f /tmp/xcrow-rails.log ]; then
     echo "[xcrow] --- Rails startup output ---" >&2
     tail -n 120 /tmp/xcrow-rails.log >&2
@@ -73,13 +85,15 @@ cd /app/backend/admin-rails
 if [ -z "${TURSO_DATABASE_URL:-}" ] || [ -z "${TURSO_AUTH_TOKEN:-}" ]; then
   bundle exec rails db:prepare >> /tmp/xcrow-rails.log 2>&1
 fi
-RUBYOPT="${RUBYOPT:+$RUBYOPT }-r/app/scripts/ruby_sync.rb" \
+echo "[xcrow] launching rails server" >> /tmp/xcrow-rails.log
+env -u WEB_CONCURRENCY RUBYOPT="${RUBYOPT:+$RUBYOPT }-r/app/scripts/ruby_sync.rb" \
   bundle exec rails server -p 8083 -b 127.0.0.1 >> /tmp/xcrow-rails.log 2>&1 &
-PIDS+=("$!")
+RAILS_PID=$!
+PIDS+=("$RAILS_PID")
 tail -n +1 -f /tmp/xcrow-rails.log &
 PIDS+=("$!")
 
-wait_for "Rails admin" "http://127.0.0.1:8083/up"
+wait_for "Rails admin" "http://127.0.0.1:8083/up" "" "$RAILS_PID"
 
 echo "[xcrow] starting Go core + React SPA on :$XCROW_CORE_PORT"
 exec /usr/local/bin/xcrow-core
