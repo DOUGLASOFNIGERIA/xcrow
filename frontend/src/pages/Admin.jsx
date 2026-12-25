@@ -263,12 +263,12 @@ export default function Admin() {
             <div className="admin-parties">
               <div className="party-card">
                 <Avatar name={selected.buyer?.name} color={selected.buyer?.avatarColor} />
-                <div><strong>{selected.buyer?.name}</strong><span>{selected.buyer?.email}</span></div>
+                <div className="party-info"><strong>{selected.buyer?.name}</strong><span>{selected.buyer?.email}</span></div>
                 <Badge tone="cyan">Buyer</Badge>
               </div>
               <div className="party-card">
                 <Avatar name={selected.seller?.name || selected.sellerEmail} color={selected.seller?.avatarColor || '#22d3ee'} />
-                <div><strong>{selected.seller?.name || selected.sellerEmail}</strong><span>{selected.seller?.email || 'Not joined yet'}</span></div>
+                <div className="party-info"><strong>{selected.seller?.name || selected.sellerEmail}</strong><span>{selected.seller?.email || 'Not joined yet'}</span></div>
                 <Badge tone="violet">Seller</Badge>
               </div>
             </div>

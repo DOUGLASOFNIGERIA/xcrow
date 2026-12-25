@@ -127,9 +127,10 @@
 /* ---------- escrow detail ---------- */
 .detail-head { padding: 22px; }
 .detail-title { font-size: clamp(22px, 3vw, 30px); margin-top: 10px; }
-.detail-amount { display: flex; align-items: center; gap: 10px; }
-.detail-amount strong { display: block; font-family: var(--font-display); font-size: 28px; letter-spacing: -0.02em; }
-.detail-amount span { display: block; font-size: 10.5px; font-weight: 700; letter-spacing: 0.08em; color: var(--faint); }
+.detail-amount { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; flex-shrink: 0; }
+.detail-amount-main { display: flex; align-items: center; gap: 12px; }
+.detail-amount strong { font-family: var(--font-display); font-size: 28px; line-height: 1.1; letter-spacing: -0.02em; white-space: nowrap; }
+.detail-amount > span { font-size: 10.5px; font-weight: 700; line-height: 1; letter-spacing: 0.08em; color: var(--faint); }
 .detail-grid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 18px; align-items: start; }
 .card-title { font-size: 16px; }
 
@@ -172,8 +173,12 @@
 
 .party-card { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px dashed rgba(255, 255, 255, 0.06); }
 .party-card:last-child { border-bottom: none; }
-.party-card strong { display: block; font-size: 12.5px; }
-.party-card span { display: block; font-size: 10.5px; color: var(--faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 150px; }
+.party-card .party-info { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 2px; }
+.party-card .party-info strong,
+.party-card .party-info span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.party-card .party-info strong { font-size: 12.5px; }
+.party-card .party-info span { font-size: 10.5px; color: var(--faint); }
+.party-card > .badge { flex-shrink: 0; align-self: center; }
 .money-row { display: flex; justify-content: space-between; gap: 10px; padding: 7px 0; border-bottom: 1px dashed rgba(255, 255, 255, 0.06); font-size: 12px; }
 .money-row:last-child { border-bottom: none; }
 .money-row > span:first-child { color: var(--faint); }
@@ -268,7 +273,7 @@
 
 /* ---------- admin ---------- */
 .admin-parties { display: flex; flex-direction: column; border: 1px solid var(--stroke); border-radius: 12px; padding: 4px 12px; }
-.admin-parties .party-card span { max-width: 220px; }
+.admin-parties .party-card .party-info span { max-width: 220px; }
 .dispute-quote {
   border: 1px solid rgba(251, 113, 133, 0.25); background: rgba(251, 113, 133, 0.06);
   border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px;
@@ -289,7 +294,7 @@
 @media (max-width: 560px) {
   .picker-grid { grid-template-columns: minmax(0, 1fr); }
   .stat-row { grid-template-columns: minmax(0, 1fr); }
-  .detail-amount { width: 100%; }
+  .detail-amount { width: 100%; align-items: flex-start; }
   .resolution-grid { grid-template-columns: minmax(0, 1fr); }
 }
 

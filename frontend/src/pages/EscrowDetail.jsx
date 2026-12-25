@@ -189,11 +189,11 @@ export default function EscrowDetail() {
               </p>
             </div>
             <div className="detail-amount">
-              <CurrencyMark currency={currency} size={36} />
-              <div>
+              <div className="detail-amount-main">
+                <CurrencyMark currency={currency} size={36} />
                 <strong>{formatAmount(escrow.amount, currency)}</strong>
-                <span>{escrow.currency}</span>
               </div>
+              <span>{escrow.currency}</span>
             </div>
           </div>
 
@@ -326,7 +326,7 @@ export default function EscrowDetail() {
             <span className="rail-title">Parties</span>
             <div className="party-card">
               <Avatar name={escrow.buyer?.name} color={escrow.buyer?.avatarColor} />
-              <div style={{ minWidth: 0 }}>
+              <div className="party-info">
                 <strong>{escrow.buyer?.name}{escrow.buyer?.id === user.id ? ' (you)' : ''}</strong>
                 <span>{escrow.buyer?.email}</span>
               </div>
@@ -334,7 +334,7 @@ export default function EscrowDetail() {
             </div>
             <div className="party-card">
               <Avatar name={escrow.seller?.name || escrow.sellerEmail} color={escrow.seller?.avatarColor || '#22d3ee'} />
-              <div style={{ minWidth: 0 }}>
+              <div className="party-info">
                 <strong>{escrow.seller?.name || escrow.sellerEmail}{escrow.seller?.id === user.id ? ' (you)' : ''}</strong>
                 <span>{escrow.seller?.email || 'Invited · not joined yet'}</span>
               </div>
