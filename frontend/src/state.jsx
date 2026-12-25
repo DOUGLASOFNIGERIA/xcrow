@@ -2,6 +2,7 @@ import React, {
   createContext, useCallback, useContext, useEffect, useMemo, useRef, useState,
 } from 'react';
 import { loadSession, saveSession, api } from './api.js';
+import { DEFAULT_CURRENCIES } from './currencies.js';
 
 /* ============================== Auth ============================== */
 
@@ -96,7 +97,7 @@ export function useAuth() {
 const CurrenciesContext = createContext(null);
 
 export function CurrenciesProvider({ children }) {
-  const [currencies, setCurrencies] = useState([]);
+  const [currencies, setCurrencies] = useState(DEFAULT_CURRENCIES);
   const [note, setNote] = useState('');
   const [loaded, setLoaded] = useState(false);
 
@@ -105,7 +106,7 @@ export function CurrenciesProvider({ children }) {
     api.get('/api/currencies')
       .then((data) => {
         if (!alive) return;
-        setCurrencies(data.currencies || []);
+        if (data.currencies?.length) setCurrencies(data.currencies);
         setNote(data.note || '');
       })
       .catch(() => {})

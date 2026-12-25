@@ -85,6 +85,7 @@ export default function EscrowDetail() {
   });
 
   const currency = escrow ? byCode[escrow.currency] : null;
+  const decimals = currency?.decimals ?? 2;
   const available = wallet?.balances?.[escrow?.currency]?.available ?? '0';
   const deadline = escrow ? deadlineInfo(escrow.deadlineAt) : null;
 
@@ -425,8 +426,8 @@ export default function EscrowDetail() {
         <div className="stack">
           <div className="confirm-summary">
             <div className="row-between"><span className="faint">Escrow amount</span><strong>{formatAmount(escrow.amount, currency)} {escrow.currency}</strong></div>
-            <div className="row-between"><span className="faint">Platform fee ({((escrow.feeQuote?.feeBps ?? 150) / 100).toFixed(2)}%)</span><span>{formatAmount(((parseFloat(escrow.amount) * (escrow.feeQuote?.feeBps ?? 150)) / 10000).toFixed(currency.decimals), currency)} {escrow.currency}</span></div>
-            <div className="row-between"><span className="faint">Seller receives</span><strong>{formatAmount((parseFloat(escrow.amount) * (1 - (escrow.feeQuote?.feeBps ?? 150) / 10000)).toFixed(currency.decimals), currency)} {escrow.currency}</strong></div>
+            <div className="row-between"><span className="faint">Platform fee ({((escrow.feeQuote?.feeBps ?? 150) / 100).toFixed(2)}%)</span><span>{formatAmount(((parseFloat(escrow.amount) * (escrow.feeQuote?.feeBps ?? 150)) / 10000).toFixed(decimals), currency)} {escrow.currency}</span></div>
+            <div className="row-between"><span className="faint">Seller receives</span><strong>{formatAmount((parseFloat(escrow.amount) * (1 - (escrow.feeQuote?.feeBps ?? 150) / 10000)).toFixed(decimals), currency)} {escrow.currency}</strong></div>
           </div>
           <div className="row" style={{ justifyContent: 'flex-end', gap: 8 }}>
             <Button variant="ghost" onClick={() => setModal(null)}>Not yet</Button>
